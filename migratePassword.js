@@ -1,10 +1,19 @@
-require("dotenv").config();
+// routes/migratePasswords.js
+
+const path = require("path");
+
+// Load .env from the main project folder
+require("dotenv").config({
+    path: path.join(__dirname, "../.env")
+});
 
 const bcrypt = require("bcryptjs");
-const { sql, getPool } = require("./config/db");
+const { sql, getPool } = require("../config/db");
 
 async function migratePasswords() {
     try {
+        console.log("Connecting to SQL Server...");
+
         const pool = await getPool();
 
         const users = [
@@ -28,7 +37,7 @@ async function migratePasswords() {
                 10
             );
 
-            await pool.request()
+            const result = await pool.request()
                 .input("Email", sql.NVarChar(150), user.email)
                 .input("PasswordHash", sql.NVarChar(255), hashedPassword)
                 .query(`
@@ -37,13 +46,18 @@ async function migratePasswords() {
                     WHERE Email = @Email
                 `);
 
-            console.log(`Updated: ${user.email}`);
+            if (result.rowsAffected[0] > 0) {
+                console.log(`Successfully updated: ${user.email}`);
+            } else {
+                console.log(`User not found: ${user.email}`);
+            }
         }
 
-        console.log("Password migration completed.");
+        console.log("Password migration completed!");
 
     } catch (error) {
-        console.error("Migration failed:", error);
+        console.error("Migration failed:", error.message);
+
     } finally {
         await sql.close();
     }
