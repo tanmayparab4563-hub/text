@@ -1,0 +1,7 @@
+New-NetFirewallRule `
+  -DisplayName "Todo App Port 3000" `
+  -Direction Inbound `
+  -Protocol TCP `
+  -LocalPort 3000 `
+  -Action Allow `
+  -Profile Any
