@@ -1,11 +1,10 @@
 
-// routes/authRoutes.js
-
 const express = require("express");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 
 const { sql, getPool } = require("../config/db");
+
 const {
   validateRegistration,
   validateLogin
@@ -15,7 +14,7 @@ const router = express.Router();
 
 const SALT_ROUNDS = 10;
 
-// Normalize email consistently.
+// Normalize email addresses
 function normalizeEmail(email) {
   return String(email || "").trim().toLowerCase();
 }
@@ -60,13 +59,13 @@ router.post("/register", async (req, res, next) => {
   try {
     const pool = await getPool();
 
-    // Check whether the email already exists.
+    // Check if email already exists
     const existing = await pool
       .request()
       .input("Email", sql.NVarChar(150), email)
       .query(`
         SELECT UserID
-        FROM dbo.Users
+        FROM dbo.[User]
         WHERE Email = @Email
       `);
 
@@ -77,16 +76,13 @@ router.post("/register", async (req, res, next) => {
       });
     }
 
-    // Hash the password before storing it.
+    // Hash password using bcrypt
     const passwordHash = await bcrypt.hash(
       password,
       SALT_ROUNDS
     );
 
-    // IMPORTANT:
-    // Your actual SQL Server column is Username,
-    // NOT FullName.
-
+    // Insert new user into dbo.[User]
     await pool
       .request()
       .input(
@@ -105,7 +101,7 @@ router.post("/register", async (req, res, next) => {
         passwordHash
       )
       .query(`
-        INSERT INTO dbo.Users
+        INSERT INTO dbo.[User]
           (Username, Email, PasswordHash)
         VALUES
           (@Username, @Email, @PasswordHash)
@@ -159,10 +155,7 @@ router.post("/login", async (req, res, next) => {
   try {
     const pool = await getPool();
 
-    // IMPORTANT:
-    // Username AS FullName maps the real database
-    // column to the existing JavaScript property.
-
+    // Retrieve user from dbo.[User]
     const result = await pool
       .request()
       .input("Email", sql.NVarChar(150), email)
@@ -172,7 +165,7 @@ router.post("/login", async (req, res, next) => {
           Username AS FullName,
           Email,
           PasswordHash
-        FROM dbo.Users
+        FROM dbo.[User]
         WHERE Email = @Email
       `);
 
@@ -186,7 +179,7 @@ router.post("/login", async (req, res, next) => {
       });
     }
 
-    // Verify the submitted password against bcrypt hash.
+    // Verify password against bcrypt hash
     const passwordMatches = await bcrypt.compare(
       password,
       user.PasswordHash
@@ -200,12 +193,12 @@ router.post("/login", async (req, res, next) => {
       });
     }
 
-    // Ensure JWT secret is configured.
+    // Check JWT configuration
     if (!process.env.JWT_SECRET) {
       throw new Error("JWT_SECRET is missing from .env");
     }
 
-    // Generate authentication token.
+    // Generate JWT
     const token = jwt.sign(
       {
         id: user.UserID,
@@ -218,10 +211,10 @@ router.post("/login", async (req, res, next) => {
       }
     );
 
-    // Store JWT in secure HTTP-only cookie.
+    // Set authentication cookie
     res.cookie("token", token, {
       httpOnly: true,
-      secure: false, // Set true when using HTTPS.
+      secure: false,
       sameSite: "lax",
       maxAge: 2 * 60 * 60 * 1000,
       path: "/"
@@ -229,7 +222,7 @@ router.post("/login", async (req, res, next) => {
 
     console.log("Login successful:", user.Email);
 
-    // Redirect authenticated user.
+    // Redirect to tasks dashboard
     return res.redirect("/tasks");
 
   } catch (err) {
@@ -250,7 +243,7 @@ router.get("/logout", (req, res) => {
     path: "/"
   });
 
-  res.redirect("/login");
+  return res.redirect("/login");
 });
 
 module.exports = router;
